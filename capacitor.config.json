@@ -1,9 +1,9 @@
 {
     "appId": "deneme.polpi",
-    "appName": "sari taks\u0131 cizre",
+    "appName": "Dama",
     "webDir": "www",
-    "server": {
-        "url": "https://cizretaksisari.com/",
-        "cleartext": true
+    "backgroundColor": "#1a1208",
+    "android": {
+        "backgroundColor": "#1a1208"
     }
 }

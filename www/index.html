@@ -1,1 +1,181 @@
-<html><body></body></html>
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1208">
+<title>Dama — Türk Daması</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ANA MENÜ -->
+  <div class="screen active" id="screen-menu">
+    <div class="menu-bg-pieces" aria-hidden="true"></div>
+    <div class="menu-content">
+      <div class="logo">
+        <div class="logo-piece lp-white"><span class="crown">♛</span></div>
+        <div class="logo-piece lp-black"></div>
+      </div>
+      <h1 class="title">DAMA</h1>
+      <p class="subtitle">Türk Daması</p>
+
+      <div class="menu-buttons">
+        <button class="btn btn-primary" id="btn-single">
+          <span class="btn-icon">🤖</span>
+          <span class="btn-text">Tek Kişilik<small>Bilgisayara karşı</small></span>
+        </button>
+        <button class="btn btn-secondary" id="btn-two">
+          <span class="btn-icon">👥</span>
+          <span class="btn-text">İki Kişilik<small>Aynı telefonda</small></span>
+        </button>
+        <button class="btn btn-disabled" id="btn-online">
+          <span class="btn-icon">🌐</span>
+          <span class="btn-text">Canlı Eşleşme<small>Çok yakında</small></span>
+          <span class="badge-soon">YAKINDA</span>
+        </button>
+        <button class="btn btn-ghost" id="btn-settings">
+          <span class="btn-icon">⚙️</span>
+          <span class="btn-text">Ayarlar</span>
+        </button>
+      </div>
+
+      <div class="stats-bar" id="stats-bar"></div>
+    </div>
+  </div>
+
+  <!-- ZORLUK SEÇİMİ -->
+  <div class="screen" id="screen-difficulty">
+    <div class="menu-content">
+      <h2 class="screen-title">Zorluk Seç</h2>
+      <div class="menu-buttons">
+        <button class="btn btn-diff diff-easy" data-diff="easy">
+          <span class="btn-icon">🙂</span>
+          <span class="btn-text">Kolay<small>Yeni başlayanlar için</small></span>
+        </button>
+        <button class="btn btn-diff diff-normal" data-diff="normal">
+          <span class="btn-icon">😐</span>
+          <span class="btn-text">Normal<small>Dengeli rakip</small></span>
+        </button>
+        <button class="btn btn-diff diff-hard" data-diff="hard">
+          <span class="btn-icon">😈</span>
+          <span class="btn-text">Zor<small>Ustalar için</small></span>
+        </button>
+      </div>
+      <div class="color-pick">
+        <p>Taşın:</p>
+        <div class="color-options">
+          <button class="color-opt selected" data-color="white"><span class="mini-piece mini-white"></span>Beyaz</button>
+          <button class="color-opt" data-color="black"><span class="mini-piece mini-black"></span>Siyah</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-back" data-back="screen-menu">← Geri</button>
+    </div>
+  </div>
+
+  <!-- AYARLAR -->
+  <div class="screen" id="screen-settings">
+    <div class="menu-content">
+      <h2 class="screen-title">Ayarlar</h2>
+      <div class="settings-list">
+        <div class="setting-row">
+          <span>🔊 Ses Efektleri</span>
+          <button class="toggle" id="tog-sound"></button>
+        </div>
+        <div class="setting-row">
+          <span>📳 Titreşim</span>
+          <button class="toggle" id="tog-vibrate"></button>
+        </div>
+        <div class="setting-row">
+          <span>💡 Hamle İpuçları</span>
+          <button class="toggle" id="tog-hints"></button>
+        </div>
+        <div class="setting-row col">
+          <span>🎨 Tahta Teması</span>
+          <div class="theme-options">
+            <button class="theme-opt" data-theme="wood">Ahşap</button>
+            <button class="theme-opt" data-theme="dark">Gece</button>
+            <button class="theme-opt" data-theme="classic">Klasik</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>🗑️ İstatistikleri Sıfırla</span>
+          <button class="btn-small danger" id="btn-reset-stats">Sıfırla</button>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-back" data-back="screen-menu">← Geri</button>
+    </div>
+  </div>
+
+  <!-- OYUN EKRANI -->
+  <div class="screen" id="screen-game">
+    <div class="game-layout">
+      <div class="player-panel top" id="panel-top">
+        <div class="p-avatar" id="avatar-top">🤖</div>
+        <div class="p-info">
+          <div class="p-name" id="name-top">Bilgisayar</div>
+          <div class="p-captured" id="captured-top"></div>
+        </div>
+        <div class="turn-dot" id="turn-top"></div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="board-frame">
+          <div id="board"></div>
+          <div id="pieces-layer"></div>
+        </div>
+        <div class="thinking" id="thinking"><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="player-panel bottom" id="panel-bottom">
+        <div class="p-avatar" id="avatar-bottom">🙂</div>
+        <div class="p-info">
+          <div class="p-name" id="name-bottom">Sen</div>
+          <div class="p-captured" id="captured-bottom"></div>
+        </div>
+        <div class="turn-dot" id="turn-bottom"></div>
+      </div>
+
+      <div class="game-controls">
+        <button class="ctrl-btn" id="btn-menu-back" title="Menü">☰</button>
+        <button class="ctrl-btn" id="btn-undo" title="Geri Al">↩</button>
+        <button class="ctrl-btn" id="btn-restart" title="Yeniden">⟳</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OYUN SONU -->
+  <div class="modal-overlay" id="modal-end">
+    <div class="modal">
+      <div class="modal-emoji" id="end-emoji">🏆</div>
+      <h2 id="end-title">Kazandın!</h2>
+      <p id="end-sub"></p>
+      <div class="modal-buttons">
+        <button class="btn btn-primary" id="btn-rematch">Tekrar Oyna</button>
+        <button class="btn btn-ghost" id="btn-end-menu">Ana Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ONAY -->
+  <div class="modal-overlay" id="modal-confirm">
+    <div class="modal">
+      <div class="modal-emoji">⚠️</div>
+      <h2>Emin misin?</h2>
+      <p id="confirm-text">Oyundan çıkılsın mı?</p>
+      <div class="modal-buttons">
+        <button class="btn btn-primary" id="btn-confirm-yes">Evet</button>
+        <button class="btn btn-ghost" id="btn-confirm-no">Vazgeç</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+<script src="js/rules.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
