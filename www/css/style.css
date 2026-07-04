@@ -498,6 +498,122 @@ html, body {
 .modal-buttons { display: flex; flex-direction: column; gap: 10px; }
 .modal-buttons .btn { justify-content: center; text-align: center; }
 
+/* ---------- Yardımcı ---------- */
+.hidden { display: none !important; }
+
+/* ---------- Canlı eşleşme ---------- */
+.btn-online {
+  background: linear-gradient(145deg, #2e5d43, #1d3d2c);
+  box-shadow: 0 4px 14px rgba(46,93,67,.4), inset 0 1px 0 rgba(255,255,255,.1);
+}
+.name-row {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  margin-bottom: 20px;
+}
+.name-row label { font-size: 14.5px; opacity: .8; white-space: nowrap; }
+.name-row input, .join-row input {
+  flex: 1; min-width: 0;
+  background: rgba(255,255,255,.07);
+  border: 1.5px solid rgba(255,255,255,.15);
+  border-radius: 12px;
+  color: var(--text);
+  font-family: inherit; font-size: 16px; font-weight: 600;
+  padding: 12px 14px;
+  outline: none;
+}
+.name-row input:focus, .join-row input:focus { border-color: var(--gold); }
+.join-row {
+  width: 100%; display: flex; gap: 10px; margin-top: 14px;
+}
+.join-row input {
+  text-align: center; letter-spacing: 6px; font-size: 20px; font-weight: 800;
+  text-transform: uppercase;
+}
+.btn-join { width: auto; flex: 0 0 auto; padding: 12px 24px; justify-content: center; }
+
+.room-code-box {
+  width: 100%;
+  background: linear-gradient(160deg, rgba(232,182,76,.14), rgba(232,182,76,.04));
+  border: 1px solid rgba(232,182,76,.35);
+  border-radius: 20px;
+  padding: 20px; text-align: center;
+  margin-bottom: 20px;
+}
+.room-code-box p { font-size: 13.5px; opacity: .8; margin-bottom: 10px; }
+.room-code {
+  font-size: 44px; font-weight: 900; letter-spacing: 10px;
+  color: var(--gold);
+  text-shadow: 0 2px 12px rgba(232,182,76,.4);
+  margin-bottom: 12px;
+  user-select: text; -webkit-user-select: text;
+}
+.btn-small.copy {
+  background: rgba(232,182,76,.18); color: var(--gold);
+  border: 1px solid rgba(232,182,76,.4);
+}
+.waiting-anim { text-align: center; margin-bottom: 20px; }
+.waiting-anim .thinking { position: static; transform: none; justify-content: center; margin-bottom: 12px; }
+.waiting-anim p { font-size: 14.5px; opacity: .8; }
+#online-waiting { width: 100%; display: flex; flex-direction: column; align-items: center; }
+#online-waiting .btn { max-width: 220px; justify-content: center; }
+.online-status { margin-top: 16px; font-size: 13.5px; opacity: .85; text-align: center; min-height: 18px; }
+.online-status.err { color: #ff8c7e; }
+
+/* ---------- İfadeler (emote) ---------- */
+.emote-tray {
+  position: absolute;
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  left: 50%; transform: translateX(-50%);
+  z-index: 40;
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+  background: linear-gradient(160deg, #3a2b15, #241808);
+  border: 1px solid rgba(232,182,76,.35);
+  border-radius: 18px;
+  padding: 12px;
+  width: min(92vw, 380px);
+  box-shadow: 0 12px 40px rgba(0,0,0,.6);
+  animation: modalPop .25s cubic-bezier(.3,1.4,.6,1);
+}
+.emote-btn {
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.07);
+  border-radius: 12px;
+  font-size: 24px; padding: 8px 12px;
+  cursor: pointer; font-family: inherit;
+  transition: transform .12s ease;
+}
+.emote-btn:active { transform: scale(.88); }
+.emote-btn.phrase { font-size: 13.5px; font-weight: 700; color: var(--text); }
+.emote-bubble {
+  position: absolute; z-index: 45;
+  top: 66px; right: 14px;
+  background: #fff; color: #241704;
+  font-size: 15px; font-weight: 700;
+  border-radius: 16px 16px 16px 4px;
+  padding: 9px 14px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  opacity: 0; pointer-events: none;
+  max-width: 70vw;
+}
+.emote-bubble.mine {
+  top: auto; bottom: calc(130px + env(safe-area-inset-bottom));
+  right: 14px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--gold);
+}
+.emote-bubble.pop { animation: bubblePop 2.6s ease forwards; }
+@keyframes bubblePop {
+  0% { opacity: 0; transform: scale(.4) translateY(8px); }
+  10% { opacity: 1; transform: scale(1.05) translateY(0); }
+  14% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-8px); }
+}
+.end-emotes {
+  display: flex; gap: 8px; justify-content: center;
+  margin-bottom: 16px;
+}
+
 /* ---------- Küçük ekranlar ---------- */
 @media (max-height: 640px) {
   .title { font-size: 42px; }

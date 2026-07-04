@@ -119,7 +119,7 @@
   let squares = [];
   let pieceEls = new Map();
 
-  const flipped = () => G.mode === 'single' && G.playerColor === 'black';
+  const flipped = () => G.mode !== 'two' && G.playerColor === 'black';
   const dispR = r => flipped() ? 7 - r : r;
   const dispC = c => flipped() ? 7 - c : c;
 
@@ -217,15 +217,23 @@
   // ---------- Panel / durum ----------
   function updatePanels() {
     const single = G.mode === 'single';
-    const humanColor = single ? G.playerColor : 'white';
+    const online = G.mode === 'online';
+    const humanColor = (single || online) ? G.playerColor : 'white';
     const topColor = humanColor === 'white' ? 'black' : 'white';
 
-    $('avatar-top').textContent = single ? '🤖' : '🧑';
-    $('name-top').textContent = single
-      ? t('computer') + ' (' + t(G.difficulty) + ')'
-      : t('player2') + ' · ' + t(topColor);
-    $('avatar-bottom').textContent = single ? '🙂' : '🧑';
-    $('name-bottom').textContent = single ? t('you') : t('player1') + ' · ' + t(humanColor);
+    if (online) {
+      $('avatar-top').textContent = '🌐';
+      $('name-top').textContent = (Net.opponentName() || '???') + ' · ' + t(topColor);
+      $('avatar-bottom').textContent = '🙂';
+      $('name-bottom').textContent = t('you') + ' · ' + t(humanColor);
+    } else {
+      $('avatar-top').textContent = single ? '🤖' : '🧑';
+      $('name-top').textContent = single
+        ? t('computer') + ' (' + t(G.difficulty) + ')'
+        : t('player2') + ' · ' + t(topColor);
+      $('avatar-bottom').textContent = single ? '🙂' : '🧑';
+      $('name-bottom').textContent = single ? t('you') : t('player1') + ' · ' + t(humanColor);
+    }
 
     const wCount = Rules.countPieces(G.board, 'white').total;
     const bCount = Rules.countPieces(G.board, 'black').total;
@@ -240,7 +248,11 @@
     $('panel-top').classList.toggle('active-turn', !G.over && G.turn === topColor);
     $('panel-bottom').classList.toggle('active-turn', !G.over && G.turn === bottomColor);
 
-    $('btn-undo').disabled = G.history.length === 0 || G.animating || !isHumanTurn();
+    // Çevrimiçi oyunda geri alma/yeniden yok; ifade düğmesi var
+    $('btn-undo').classList.toggle('hidden', online);
+    $('btn-restart').classList.toggle('hidden', online);
+    $('btn-emote').classList.toggle('hidden', !online);
+    $('btn-undo').disabled = G.history.length === 0 || G.animating || !isHumanTurn() || online;
   }
 
   function repeatDots(n, cls) {
@@ -320,6 +332,9 @@
     highlightMoves();
     $('thinking').classList.remove('show');
     $('modal-end').classList.remove('show');
+    $('emote-tray').classList.add('hidden');
+    $('emote-in').classList.remove('pop');
+    $('emote-out').classList.remove('pop');
     showScreen('screen-game');
     maybeAIMove();
   }
@@ -327,7 +342,7 @@
   function isHumanTurn() {
     if (G.over || G.animating) return false;
     if (G.mode === 'two') return true;
-    return G.turn === G.playerColor;
+    return G.turn === G.playerColor; // single ve online: sadece kendi rengin
   }
 
   function onSquareTap(r, c) {
@@ -454,10 +469,16 @@
     sqEl(move.from[0], move.from[1]).classList.add('last-from');
     sqEl(tr, tc).classList.add('last-to');
 
+    const mover = G.turn;
     G.turn = G.turn === 'white' ? 'black' : 'white';
     G.prefix = [];
     G.candidates = [];
     G.animating = false;
+
+    // Kendi hamlemizi rakibe ilet
+    if (G.mode === 'online' && mover === G.playerColor) {
+      Net.send('move', { from: move.from, path: move.path });
+    }
 
     const status = Rules.gameStatus(G.board, G.turn, G.quiet);
     updatePanels();
@@ -465,6 +486,7 @@
     if (status !== 'playing') { endGame(status); return; }
     highlightMoves();
     maybeAIMove();
+    processPendingRemote();
   }
 
   function maybeAIMove() {
@@ -495,10 +517,22 @@
     G.over = true;
     updatePanels();
     const single = G.mode === 'single';
+    const online = G.mode === 'online';
     let emoji, title, sub;
     let delta = 0, rankBefore = rankIndex(profile.rating);
 
-    if (single) {
+    if (online) {
+      if (status === 'draw') {
+        emoji = '🤝'; title = t('drawTitle'); sub = t('drawSub');
+        Sound.move();
+      } else if (status === G.playerColor) {
+        emoji = '🏆'; title = t('winTitle'); sub = t('congrats');
+        Sound.win(); vibrate([50, 80, 50, 80, 120]);
+      } else {
+        emoji = '😔'; title = t('loseTitle'); sub = '';
+        Sound.lose(); vibrate(150);
+      }
+    } else if (single) {
       const diffStats = profile.byDiff[G.difficulty];
       const deltas = RATING_DELTA[G.difficulty];
       if (status === 'draw') {
@@ -556,6 +590,12 @@
       rankupEl.className = 'rank-up';
       rankupEl.textContent = '';
     }
+
+    // Çevrimiçi: oyun sonunda ifade gönderme satırı + rövanş durumu sıfırla
+    $('end-emotes').classList.toggle('hidden', !online);
+    $('btn-rematch').style.display = '';
+    $('btn-rematch').textContent = t('rematch');
+    rematch.mine = false; rematch.theirs = false;
 
     const myGame = G.gameId;
     setTimeout(() => {
@@ -634,7 +674,7 @@
     newGame();
   });
   $('btn-rank').addEventListener('click', () => { Sound.select(); showScreen('screen-rank'); });
-  $('btn-online').addEventListener('click', () => { Sound.error(); });
+  $('btn-online').addEventListener('click', () => { Sound.unlock(); openOnlineScreen(); });
   $('btn-settings').addEventListener('click', () => showScreen('screen-settings'));
 
   document.querySelectorAll('.btn-back').forEach(b =>
@@ -658,9 +698,14 @@
   );
 
   // ---------- Oyun kontrolleri ----------
+  function exitToMenu() {
+    G.gameId++;
+    if (G.mode === 'online') Net.leaveRoom(true);
+    showScreen('screen-menu');
+  }
   $('btn-menu-back').addEventListener('click', () => {
-    if (G.over) { G.gameId++; showScreen('screen-menu'); return; }
-    askConfirm(t('exitGame'), () => { G.gameId++; showScreen('screen-menu'); });
+    if (G.over) { exitToMenu(); return; }
+    askConfirm(t('exitGame'), exitToMenu);
   });
   $('btn-restart').addEventListener('click', () => {
     if (G.over) { newGame(); return; }
@@ -668,9 +713,20 @@
   });
   $('btn-undo').addEventListener('click', undo);
 
-  $('btn-rematch').addEventListener('click', newGame);
+  $('btn-rematch').addEventListener('click', () => {
+    if (G.mode !== 'online') { newGame(); return; }
+    // Rövanş: iki taraf da istemeli
+    rematch.mine = true;
+    Net.send('rematch');
+    if (rematch.theirs) startRematch();
+    else {
+      $('btn-rematch').textContent = '⏳ ' + t('waitingOpponent');
+      $('end-sub').textContent = t('rematchSent');
+    }
+  });
   $('btn-end-menu').addEventListener('click', () => {
     $('modal-end').classList.remove('show');
+    if (G.mode === 'online') { exitToMenu(); return; }
     showScreen('screen-menu');
   });
 
@@ -708,6 +764,282 @@
       store.set('profile', profile);
       updateStatsBar();
     });
+  });
+
+  /* ============================================================
+     CANLI EŞLEŞME
+     ============================================================ */
+  const rematch = { mine: false, theirs: false };
+  let pendingRemoteMove = null;
+
+  // --- Ekran durumları ---
+  function onlineShowLobby() {
+    $('online-lobby').classList.remove('hidden');
+    $('online-waiting').classList.add('hidden');
+    $('online-status').textContent = '';
+    $('btn-online-back').classList.remove('hidden');
+  }
+  function onlineShowWaiting(withCode) {
+    $('online-lobby').classList.add('hidden');
+    $('online-waiting').classList.remove('hidden');
+    $('room-code-box').classList.toggle('hidden', !withCode);
+    $('waiting-text').textContent = withCode ? t('waitingOpponent') : t('searching');
+    $('btn-online-back').classList.add('hidden');
+  }
+
+  function openOnlineScreen() {
+    onlineShowLobby();
+    $('inp-name').value = store.get('p_name', '');
+    $('inp-code').value = '';
+    showScreen('screen-online');
+  }
+
+  function saveName() {
+    const n = $('inp-name').value.trim().slice(0, 12);
+    store.set('p_name', n || 'Oyuncu');
+  }
+  $('inp-name').addEventListener('change', saveName);
+
+  function setOnlineStatus(msg, isErr) {
+    const el = $('online-status');
+    el.textContent = msg;
+    el.classList.toggle('err', !!isErr);
+  }
+
+  // --- Oda kur ---
+  $('btn-create-room').addEventListener('click', async () => {
+    Sound.select(); saveName();
+    setOnlineStatus(t('connecting'));
+    try {
+      const code = await Net.createRoom();
+      $('room-code').textContent = code;
+      setOnlineStatus('');
+      onlineShowWaiting(true);
+    } catch (e) {
+      setOnlineStatus(t('connErr'), true);
+    }
+  });
+
+  // --- Koda katıl ---
+  $('btn-join-room').addEventListener('click', async () => {
+    Sound.select(); saveName();
+    const code = $('inp-code').value.trim().toUpperCase();
+    if (code.length !== 6) { Sound.error(); return; }
+    setOnlineStatus(t('connecting'));
+    onlineShowWaiting(false);
+    try {
+      await Net.joinRoom(code);
+      // Oyun 'matched' olayıyla başlar
+    } catch (e) {
+      onlineShowLobby();
+      setOnlineStatus(e.message === 'no-room' ? t('noRoom') : t('connErr'), true);
+    }
+  });
+  $('inp-code').addEventListener('input', () => {
+    $('inp-code').value = $('inp-code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  });
+
+  // --- Hızlı eşleşme ---
+  $('btn-quick').addEventListener('click', async () => {
+    Sound.select(); saveName();
+    setOnlineStatus(t('connecting'));
+    onlineShowWaiting(false);
+    try {
+      await Net.quickMatch();
+      setOnlineStatus('');
+    } catch (e) {
+      onlineShowLobby();
+      setOnlineStatus(t('connErr'), true);
+    }
+  });
+
+  $('btn-cancel-wait').addEventListener('click', () => {
+    Net.leaveRoom(true);
+    Net.stopSeeking();
+    onlineShowLobby();
+  });
+
+  // --- Kod kopyalama ---
+  $('btn-copy-code').addEventListener('click', async () => {
+    const code = $('room-code').textContent;
+    try { await navigator.clipboard.writeText(code); }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = code; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    $('btn-copy-code').textContent = t('copied');
+    setTimeout(() => { $('btn-copy-code').textContent = t('copy'); }, 1500);
+  });
+
+  // --- Net olayları ---
+  Net.on('matched', ({ myColor }) => {
+    Sound.promote();
+    setOnlineStatus('');
+    startOnlineGame(myColor);
+  });
+
+  Net.on('quickHosting', () => {
+    onlineShowWaiting(false);
+  });
+
+  Net.on('seekTimeout', () => {
+    if ($('screen-online').classList.contains('active')) {
+      onlineShowLobby();
+      setOnlineStatus(t('noOpponent'), true);
+    }
+  });
+
+  Net.on('roomfull', () => {
+    onlineShowLobby();
+    setOnlineStatus(t('roomFull'), true);
+  });
+
+  Net.on('move', msg => {
+    if (G.mode !== 'online' || G.over) return;
+    pendingRemoteMove = msg;
+    processPendingRemote();
+  });
+
+  function processPendingRemote() {
+    if (!pendingRemoteMove || G.mode !== 'online' || G.over || G.animating) return;
+    if (G.turn === G.playerColor) return; // sıra bizdeyse rakip hamlesi beklenmez
+    const msg = pendingRemoteMove;
+    pendingRemoteMove = null;
+    const moves = Rules.legalMoves(G.board, G.turn);
+    const match = moves.find(m =>
+      m.from[0] === msg.from[0] && m.from[1] === msg.from[1] &&
+      m.path.length === msg.path.length &&
+      m.path.every((p, i) => p[0] === msg.path[i][0] && p[1] === msg.path[i][1])
+    );
+    if (match) { executeMove(match); }
+    else { Net.send('syncreq'); } // uyuşmazlık: durum iste
+  }
+
+  Net.on('syncreq', () => {
+    if (G.mode !== 'online') return;
+    Net.send('state', { board: G.board, turn: G.turn, quiet: G.quiet, moveCount: G.moveCount });
+  });
+
+  Net.on('state', msg => {
+    if (G.mode !== 'online' || G.over) return;
+    G.board = msg.board.slice();
+    G.turn = msg.turn;
+    G.quiet = msg.quiet;
+    G.moveCount = msg.moveCount;
+    G.selected = null; G.candidates = []; G.prefix = []; G.lockedPiece = null;
+    G.animating = false;
+    renderPieces();
+    clearLastMove();
+    clearHighlights();
+    updatePanels();
+    highlightMoves();
+    const status = Rules.gameStatus(G.board, G.turn, G.quiet);
+    if (status !== 'playing') endGame(status);
+  });
+
+  Net.on('rematch', () => {
+    if (G.mode !== 'online') return;
+    rematch.theirs = true;
+    if (rematch.mine) { startRematch(); }
+    else if ($('modal-end').classList.contains('show')) {
+      $('end-sub').textContent = t('rematchAsk');
+      Sound.select();
+    }
+  });
+
+  function startRematch() {
+    rematch.mine = false; rematch.theirs = false;
+    $('modal-end').classList.remove('show');
+    newGame(); // renkler aynı kalır
+  }
+
+  function opponentGone(msgKey) {
+    if (G.mode !== 'online') return;
+    if ($('screen-game').classList.contains('active')) {
+      const wasOver = G.over;
+      G.over = true;
+      updatePanels();
+      $('end-emotes').classList.add('hidden');
+      $('btn-rematch').style.display = 'none';
+      $('end-emoji').textContent = wasOver ? '👋' : '🏆';
+      $('end-title').textContent = wasOver ? t('opponentLeft') : t('youWinForfeit');
+      $('end-sub').textContent = t(msgKey);
+      $('end-meta').textContent = '';
+      $('end-rating').className = 'rating-delta';
+      $('end-rankup').className = 'rank-up';
+      $('modal-end').classList.add('show');
+      Sound.move();
+    }
+    Net.leaveRoom(false);
+  }
+  Net.on('opponentLeft', () => opponentGone('opponentLeft'));
+  Net.on('opponentLost', () => opponentGone('opponentLost'));
+
+  Net.on('status', s => {
+    if (G.mode === 'online' && $('screen-game').classList.contains('active')) {
+      $('thinking').classList.toggle('show', s === 'reconnecting' || s === 'offline');
+    }
+  });
+
+  function startOnlineGame(myColor) {
+    G.mode = 'online';
+    G.playerColor = myColor;
+    rematch.mine = false; rematch.theirs = false;
+    pendingRemoteMove = null;
+    newGame();
+  }
+
+  // --- İfadeler (emote) ---
+  let lastEmoteAt = 0;
+  function emoteText(k) {
+    const map = { p_gg: 'emoteGg', p_nice: 'emoteNice', p_gl: 'emoteGl', p_oops: 'emoteOops' };
+    return map[k] ? t(map[k]) : k;
+  }
+
+  function showEmoteBubble(el, text) {
+    el.textContent = text;
+    el.classList.remove('pop');
+    void el.offsetWidth; // animasyonu yeniden tetikle
+    el.classList.add('pop');
+  }
+
+  $('btn-emote').addEventListener('click', () => {
+    $('emote-tray').classList.toggle('hidden');
+  });
+
+  function sendEmote(k) {
+    const now = Date.now();
+    if (now - lastEmoteAt < 1500) return; // hız sınırı
+    lastEmoteAt = now;
+    Net.send('emote', { k });
+    showEmoteBubble($('emote-out'), emoteText(k));
+    Sound.select();
+  }
+
+  document.querySelectorAll('#emote-tray .emote-btn').forEach(b =>
+    b.addEventListener('click', () => {
+      sendEmote(b.dataset.emote);
+      $('emote-tray').classList.add('hidden');
+    })
+  );
+  document.querySelectorAll('#end-emotes .emote-btn').forEach(b =>
+    b.addEventListener('click', () => sendEmote(b.dataset.emote))
+  );
+
+  Net.on('emote', k => {
+    if (G.mode !== 'online') return;
+    showEmoteBubble($('emote-in'), emoteText(k));
+    Sound.select();
+    vibrate(20);
+  });
+
+  // Tahtaya dokununca ifade tepsisini kapat
+  document.addEventListener('pointerdown', e => {
+    if (!$('emote-tray').classList.contains('hidden') &&
+        !e.target.closest('#emote-tray') && !e.target.closest('#btn-emote')) {
+      $('emote-tray').classList.add('hidden');
+    }
   });
 
   // ---------- Başlat ----------

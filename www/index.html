@@ -36,10 +36,9 @@
           <span class="btn-icon">🏆</span>
           <span class="btn-text" data-i18n="menuRank">Sıralama<small>Puanın ve rütben</small></span>
         </button>
-        <button class="btn btn-disabled" id="btn-online">
+        <button class="btn btn-online" id="btn-online">
           <span class="btn-icon">🌐</span>
-          <span class="btn-text" data-i18n="menuOnline">Canlı Eşleşme<small>Çok yakında</small></span>
-          <span class="badge-soon" data-i18n="soon">YAKINDA</span>
+          <span class="btn-text" data-i18n="menuOnline">Canlı Eşleşme<small>Arkadaşınla veya rastgele rakiple</small></span>
         </button>
         <button class="btn btn-ghost" id="btn-settings">
           <span class="btn-icon">⚙️</span>
@@ -77,6 +76,52 @@
         </div>
       </div>
       <button class="btn btn-ghost btn-back" data-back="screen-menu" data-i18n="back">← Geri</button>
+    </div>
+  </div>
+
+  <!-- CANLI EŞLEŞME -->
+  <div class="screen" id="screen-online">
+    <div class="menu-content">
+      <h2 class="screen-title" data-i18n="onlineTitle">Canlı Eşleşme</h2>
+
+      <div class="name-row">
+        <label data-i18n="yourName">Adın:</label>
+        <input type="text" id="inp-name" maxlength="12" placeholder="Oyuncu">
+      </div>
+
+      <div id="online-lobby">
+        <div class="menu-buttons">
+          <button class="btn btn-primary" id="btn-quick">
+            <span class="btn-icon">⚡</span>
+            <span class="btn-text" data-i18n="quickMatch">Hızlı Eşleşme<small>Rastgele rakip bul</small></span>
+          </button>
+          <button class="btn btn-secondary" id="btn-create-room">
+            <span class="btn-icon">➕</span>
+            <span class="btn-text" data-i18n="createRoom">Oda Kur<small>Kodu arkadaşına gönder</small></span>
+          </button>
+        </div>
+        <div class="join-row">
+          <input type="text" id="inp-code" maxlength="6" placeholder="KOD" autocapitalize="characters">
+          <button class="btn btn-secondary btn-join" id="btn-join-room" data-i18n="join">Katıl</button>
+        </div>
+      </div>
+
+      <div id="online-waiting" class="hidden">
+        <div class="room-code-box" id="room-code-box">
+          <p data-i18n="shareCode">Bu kodu arkadaşına gönder:</p>
+          <div class="room-code" id="room-code">......</div>
+          <button class="btn-small copy" id="btn-copy-code" data-i18n="copy">Kopyala</button>
+        </div>
+        <div class="waiting-anim">
+          <div class="thinking show"><span></span><span></span><span></span></div>
+          <p id="waiting-text" data-i18n="waitingOpponent">Rakip bekleniyor...</p>
+        </div>
+        <button class="btn btn-ghost" id="btn-cancel-wait" data-i18n="cancel">Vazgeç</button>
+      </div>
+
+      <p class="online-status" id="online-status"></p>
+
+      <button class="btn btn-ghost btn-back" id="btn-online-back" data-back="screen-menu" data-i18n="back">← Geri</button>
     </div>
   </div>
 
@@ -182,7 +227,24 @@
         <button class="ctrl-btn" id="btn-menu-back" title="Menü">☰</button>
         <button class="ctrl-btn" id="btn-undo" title="Geri Al">↩</button>
         <button class="ctrl-btn" id="btn-restart" title="Yeniden">⟳</button>
+        <button class="ctrl-btn hidden" id="btn-emote" title="İfade">😊</button>
       </div>
+
+      <!-- İfade tepsisi -->
+      <div class="emote-tray hidden" id="emote-tray">
+        <button class="emote-btn" data-emote="👍">👍</button>
+        <button class="emote-btn" data-emote="😄">😄</button>
+        <button class="emote-btn" data-emote="😮">😮</button>
+        <button class="emote-btn" data-emote="😢">😢</button>
+        <button class="emote-btn" data-emote="🔥">🔥</button>
+        <button class="emote-btn" data-emote="🤝">🤝</button>
+        <button class="emote-btn phrase" data-emote="p_gg" data-i18n="emoteGg">Tebrikler! 🎉</button>
+        <button class="emote-btn phrase" data-emote="p_nice" data-i18n="emoteNice">İyi hamle! 👏</button>
+        <button class="emote-btn phrase" data-emote="p_gl" data-i18n="emoteGl">İyi şanslar! 🍀</button>
+        <button class="emote-btn phrase" data-emote="p_oops" data-i18n="emoteOops">Eyvah! 🙈</button>
+      </div>
+      <div class="emote-bubble" id="emote-in"></div>
+      <div class="emote-bubble mine" id="emote-out"></div>
     </div>
   </div>
 
@@ -195,6 +257,11 @@
       <div class="end-meta" id="end-meta"></div>
       <div class="rating-delta" id="end-rating"></div>
       <div class="rank-up" id="end-rankup"></div>
+      <div class="end-emotes hidden" id="end-emotes">
+        <button class="emote-btn" data-emote="p_gg" data-i18n="emoteGg">Tebrikler! 🎉</button>
+        <button class="emote-btn" data-emote="🤝">🤝</button>
+        <button class="emote-btn" data-emote="🔥">🔥</button>
+      </div>
       <div class="modal-buttons">
         <button class="btn btn-primary" id="btn-rematch" data-i18n="rematch">Tekrar Oyna</button>
         <button class="btn btn-ghost" id="btn-end-menu" data-i18n="mainMenu">Ana Menü</button>
@@ -216,10 +283,12 @@
   </div>
 
 </div>
+<script src="js/vendor/mqtt.min.js"></script>
 <script src="js/i18n.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/online.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
