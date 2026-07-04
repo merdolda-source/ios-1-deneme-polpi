@@ -60,7 +60,8 @@ const Rules = (() => {
 
       if (tr === backRow(color)) {
         // Son sıraya ulaştı → dama olur, zincir dama olarak sürer
-        kingCaptures(board, tr, tc, color, results, path, captured, true);
+        // (son sıçrama yönü aktarılır: 180° geri dönüş yasak)
+        kingCaptures(board, tr, tc, color, results, path, captured, true, [dr, dc]);
       } else {
         manCaptures(board, tr, tc, color, results, path, captured);
       }
@@ -74,9 +75,11 @@ const Rules = (() => {
     }
   }
 
-  function kingCaptures(board, r, c, color, results, path, captured, promotedMidChain) {
+  function kingCaptures(board, r, c, color, results, path, captured, promotedMidChain, lastDir) {
     let extended = false;
     for (const [dr, dc] of KING_DIRS) {
+      // 180° geri dönüş yasak: bir önceki sıçramanın tersi yönde yeme yapılamaz
+      if (lastDir && dr === -lastDir[0] && dc === -lastDir[1]) continue;
       // Yenecek taşı bul: boş kareler, sonra tek düşman taşı
       let mr = r + dr, mc = c + dc;
       while (inside(mr, mc) && board[mr * 8 + mc] === EMPTY) { mr += dr; mc += dc; }
@@ -94,7 +97,7 @@ const Rules = (() => {
         captured.push(midIdx);
         extended = true;
 
-        kingCaptures(board, tr, tc, color, results, path, captured, promotedMidChain);
+        kingCaptures(board, tr, tc, color, results, path, captured, promotedMidChain, [dr, dc]);
 
         path.pop();
         captured.pop();
