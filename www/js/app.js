@@ -1,9 +1,11 @@
 /* ============================================================
-   DAMA — Uygulama / Oyun Denetleyicisi
+   DAMA PRO — Uygulama / Oyun Denetleyicisi
    ============================================================ */
 
 (() => {
-  // ---------- Ayarlar & istatistik ----------
+  const t = I18N.t;
+
+  // ---------- Kalıcı veri ----------
   const store = {
     get(k, d) {
       try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }
@@ -16,9 +18,65 @@
     sound: store.get('s_sound', true),
     vibrate: store.get('s_vibrate', true),
     hints: store.get('s_hints', true),
-    theme: store.get('s_theme', 'wood')
+    theme: store.get('s_theme', 'wood'),
+    lang: store.get('s_lang', 'tr')
   };
-  let stats = store.get('stats', { win: 0, lose: 0, draw: 0 });
+
+  // ---------- Profil / Puan sistemi ----------
+  const DEFAULT_PROFILE = () => ({
+    rating: 1000,
+    streak: 0,
+    best: 0,
+    byDiff: {
+      easy:   { w: 0, l: 0, d: 0 },
+      normal: { w: 0, l: 0, d: 0 },
+      hard:   { w: 0, l: 0, d: 0 }
+    }
+  });
+  let profile = store.get('profile', null);
+  if (!profile || !profile.byDiff) {
+    profile = DEFAULT_PROFILE();
+    // Eski sürümden istatistik taşı
+    const legacy = store.get('stats', null);
+    if (legacy && typeof legacy.win === 'number') {
+      profile.byDiff.normal.w = legacy.win;
+      profile.byDiff.normal.l = legacy.lose;
+      profile.byDiff.normal.d = legacy.draw;
+    }
+    store.set('profile', profile);
+  }
+
+  const RATING_DELTA = {
+    easy:   { win: 15, lose: -20, draw: -5 },
+    normal: { win: 30, lose: -12, draw: 5 },
+    hard:   { win: 60, lose: -6,  draw: 15 }
+  };
+  const RATING_FLOOR = 800;
+
+  const RANKS = [
+    { min: 0,    icon: '🐣' },
+    { min: 1050, icon: '🌱' },
+    { min: 1150, icon: '🎯' },
+    { min: 1300, icon: '🥉' },
+    { min: 1500, icon: '🥈' },
+    { min: 1750, icon: '🥇' },
+    { min: 2000, icon: '👑' }
+  ];
+
+  function rankIndex(rating) {
+    let idx = 0;
+    for (let i = 0; i < RANKS.length; i++) if (rating >= RANKS[i].min) idx = i;
+    return idx;
+  }
+  function rankName(idx) { return t('rankNames')[idx]; }
+
+  function totals() {
+    let w = 0, l = 0, d = 0;
+    for (const k of ['easy', 'normal', 'hard']) {
+      w += profile.byDiff[k].w; l += profile.byDiff[k].l; d += profile.byDiff[k].d;
+    }
+    return { w, l, d, games: w + l + d };
+  }
 
   Sound.setEnabled(settings.sound);
   document.documentElement.dataset.theme = settings.theme;
@@ -32,29 +90,34 @@
   function showScreen(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     $(id).classList.add('active');
+    if (id === 'screen-rank') renderRankScreen();
+    if (id === 'screen-menu') updateStatsBar();
   }
 
   // ---------- Oyun durumu ----------
   const G = {
-    mode: 'single',        // 'single' | 'two'
+    mode: 'single',
     difficulty: 'normal',
-    playerColor: 'white',  // tek kişilikte insanın rengi
+    playerColor: 'white',
     board: null,
     turn: 'white',
-    quiet: 0,              // yeme/terfisiz yarım hamle sayısı
+    quiet: 0,
     history: [],
-    selected: null,        // [r,c]
-    candidates: [],        // seçili taşın legal hamleleri (prefikse göre süzülür)
-    prefix: [],            // çok adımlı yemede oynanmış adımlar
-    lockedPiece: null,     // zincir sırasında kilitli taş
+    selected: null,
+    candidates: [],
+    prefix: [],
+    lockedPiece: null,
     animating: false,
-    over: false
+    over: false,
+    gameId: 0,        // yarış durumu koruması: eski zamanlayıcılar geçersiz kalır
+    moveCount: 0,
+    startTime: 0
   };
 
   const boardEl = $('board');
   const piecesEl = $('pieces-layer');
   let squares = [];
-  let pieceEls = new Map(); // "r,c" -> element
+  let pieceEls = new Map();
 
   const flipped = () => G.mode === 'single' && G.playerColor === 'black';
   const dispR = r => flipped() ? 7 - r : r;
@@ -79,8 +142,7 @@
   }
 
   function sqEl(r, c) {
-    const dr = dispR(r), dc = dispC(c);
-    return squares[dr * 8 + dc];
+    return squares[dispR(r) * 8 + dispC(c)];
   }
 
   function renderPieces() {
@@ -128,7 +190,6 @@
   function highlightMoves() {
     clearHighlights();
     if (!G.selected) {
-      // Yeme zorunluysa oynayabilecek taşları işaretle
       if (settings.hints && isHumanTurn() && !G.over) {
         const moves = Rules.legalMoves(G.board, G.turn);
         if (moves.length && moves[0].captured.length > 0) {
@@ -145,7 +206,6 @@
     const pel = pieceEls.get(sr + ',' + sc);
     if (pel) pel.classList.add('selected');
     if (!settings.hints && G.prefix.length === 0) return;
-    // Adaylardaki bir sonraki adımları göster
     const step = G.prefix.length;
     for (const m of G.candidates) {
       if (m.path.length <= step) continue;
@@ -162,12 +222,11 @@
 
     $('avatar-top').textContent = single ? '🤖' : '🧑';
     $('name-top').textContent = single
-      ? 'Bilgisayar (' + diffName(G.difficulty) + ')'
-      : 'Oyuncu 2 · ' + colorName(topColor);
+      ? t('computer') + ' (' + t(G.difficulty) + ')'
+      : t('player2') + ' · ' + t(topColor);
     $('avatar-bottom').textContent = single ? '🙂' : '🧑';
-    $('name-bottom').textContent = single ? 'Sen' : 'Oyuncu 1 · ' + colorName(humanColor);
+    $('name-bottom').textContent = single ? t('you') : t('player1') + ' · ' + t(humanColor);
 
-    // Yenen taşlar
     const wCount = Rules.countPieces(G.board, 'white').total;
     const bCount = Rules.countPieces(G.board, 'black').total;
     const topCaptured = topColor === 'black' ? 16 - wCount : 16 - bCount;
@@ -177,7 +236,6 @@
     $('captured-top').innerHTML = repeatDots(topCaptured, topDotCls);
     $('captured-bottom').innerHTML = repeatDots(botCaptured, botDotCls);
 
-    // Sıra göstergesi
     const bottomColor = topColor === 'black' ? 'white' : 'black';
     $('panel-top').classList.toggle('active-turn', !G.over && G.turn === topColor);
     $('panel-bottom').classList.toggle('active-turn', !G.over && G.turn === bottomColor);
@@ -190,16 +248,59 @@
     for (let i = 0; i < n; i++) s += '<span class="cap-dot ' + cls + '"></span>';
     return s;
   }
-  function diffName(d) { return d === 'easy' ? 'Kolay' : d === 'hard' ? 'Zor' : 'Normal'; }
-  function colorName(c) { return c === 'white' ? 'Beyaz' : 'Siyah'; }
 
   function updateStatsBar() {
+    const tot = totals();
+    const idx = rankIndex(profile.rating);
     $('stats-bar').innerHTML =
-      '🏆 Galibiyet: <b>' + stats.win + '</b>&nbsp;&nbsp; 💔 Mağlubiyet: <b>' + stats.lose + '</b>&nbsp;&nbsp; 🤝 Berabere: <b>' + stats.draw + '</b>';
+      '<span class="sb-rank">' + RANKS[idx].icon + ' ' + rankName(idx) + '</span>' +
+      '<span>⭐ <b>' + profile.rating + '</b></span>' +
+      '<span>🏆 <b>' + tot.w + '</b> · 💔 <b>' + tot.l + '</b> · 🤝 <b>' + tot.d + '</b></span>';
+  }
+
+  // ---------- Sıralama ekranı ----------
+  function renderRankScreen() {
+    const idx = rankIndex(profile.rating);
+    const tot = totals();
+    $('rank-icon').textContent = RANKS[idx].icon;
+    $('rank-name').textContent = rankName(idx);
+    $('rank-rating').textContent = profile.rating;
+
+    const fill = $('rank-progress-fill');
+    if (idx < RANKS.length - 1) {
+      const lo = RANKS[idx].min, hi = RANKS[idx + 1].min;
+      const pct = Math.max(0, Math.min(100, (profile.rating - lo) / (hi - lo) * 100));
+      fill.style.width = pct + '%';
+      $('rank-next').textContent = t('nextRank', { rank: rankName(idx + 1) + ' ' + RANKS[idx + 1].icon }) +
+        ' — ' + (hi - profile.rating) + 'p';
+    } else {
+      fill.style.width = '100%';
+      $('rank-next').textContent = t('maxRank');
+    }
+
+    const rate = tot.games > 0 ? Math.round(tot.w / tot.games * 100) : 0;
+    const cells = [
+      ['🎮', t('games'), tot.games],
+      ['🏆', t('wins'), tot.w],
+      ['💔', t('losses'), tot.l],
+      ['🤝', t('draws'), tot.d],
+      ['📈', t('winRate'), '%' + rate],
+      ['🔥', t('curStreak'), profile.streak],
+      ['⚡', t('bestStreak'), profile.best]
+    ];
+    $('stat-grid').innerHTML = cells.map(c =>
+      '<div class="stat-cell"><div class="sc-icon">' + c[0] + '</div><div class="sc-val">' + c[2] + '</div><div class="sc-label">' + c[1] + '</div></div>'
+    ).join('');
+
+    $('diff-stats-rows').innerHTML = ['easy', 'normal', 'hard'].map(k => {
+      const s = profile.byDiff[k];
+      return '<div class="diff-row"><span>' + t(k) + '</span><span><b class="c-win">' + s.w + '</b> / <b class="c-lose">' + s.l + '</b> / <b class="c-draw">' + s.d + '</b></span></div>';
+    }).join('');
   }
 
   // ---------- Oyun akışı ----------
   function newGame() {
+    G.gameId++;
     G.board = Rules.initialBoard();
     G.turn = 'white';
     G.quiet = 0;
@@ -210,11 +311,14 @@
     G.lockedPiece = null;
     G.animating = false;
     G.over = false;
+    G.moveCount = 0;
+    G.startTime = Date.now();
     buildBoard();
     renderPieces();
     clearLastMove();
     updatePanels();
     highlightMoves();
+    $('thinking').classList.remove('show');
     $('modal-end').classList.remove('show');
     showScreen('screen-game');
     maybeAIMove();
@@ -231,15 +335,12 @@
     Sound.unlock();
     const p = G.board[r * 8 + c];
 
-    // Zincir devam ediyorsa sadece devam kareleri geçerli
     if (G.lockedPiece) { tryStep(r, c); return; }
 
     if (p !== EMPTY && Rules.colorOf(p) === G.turn) {
-      // Taş seç
       const all = Rules.legalMoves(G.board, G.turn);
       const mine = all.filter(m => m.from[0] === r && m.from[1] === c);
       if (mine.length === 0) {
-        // Bu taş oynayamaz (muhtemelen yeme zorunluluğu başka taşta)
         Sound.error(); vibrate(60);
         G.selected = null; G.candidates = []; G.prefix = [];
         highlightMoves();
@@ -272,12 +373,10 @@
     G.prefix.push([r, c]);
     G.candidates = matching;
 
-    // Prefiks tam bir hamleyi tamamlıyor mu?
     const complete = G.candidates.find(m => m.path.length === G.prefix.length);
     if (complete) {
       executeMove(complete);
     } else {
-      // Zincir sürüyor: tek adımı animasyonla oynat, taşı kilitle
       const from = step === 0 ? G.selected : G.prefix[step - 1];
       animateStep(from, [r, c], G.candidates[0].captured[step]);
       G.lockedPiece = [r, c];
@@ -286,7 +385,6 @@
     }
   }
 
-  // Tek zincir adımının görsel animasyonu (tahta verisi hamle sonunda güncellenir)
   function animateStep(from, to, capturedIdx) {
     const el = movePieceEl(from[0] + ',' + from[1], to[0], to[1]);
     if (el) el.classList.add('moving');
@@ -306,8 +404,7 @@
   }
 
   function executeMove(move) {
-    // Geri al için kaydet
-    G.history.push({ board: G.board.slice(), turn: G.turn, quiet: G.quiet });
+    G.history.push({ board: G.board.slice(), turn: G.turn, quiet: G.quiet, moveCount: G.moveCount });
 
     const stepsDone = G.lockedPiece ? G.prefix.length - 1 : 0;
     const startPos = G.lockedPiece ? G.lockedPiece : move.from;
@@ -317,12 +414,13 @@
     G.lockedPiece = null;
     clearHighlights();
 
-    // Kalan adımları sırayla animasyonla oynat
+    const myGame = G.gameId;
     let i = stepsDone;
     let cur = startPos;
     const stepDur = 300;
 
     function playNext() {
+      if (myGame !== G.gameId) return; // oyun sıfırlandı, animasyonu bırak
       if (i >= move.path.length) { finishMove(move); return; }
       const to = move.path[i];
       const el = movePieceEl(cur[0] + ',' + cur[1], to[0], to[1]);
@@ -343,21 +441,19 @@
     const wasCapture = move.captured.length > 0;
     G.board = Rules.applyMove(G.board, move);
     G.quiet = (wasCapture || move.promote) ? 0 : G.quiet + 1;
+    G.moveCount++;
 
     const [tr, tc] = move.path[move.path.length - 1];
-    // Terfi animasyonu
     if (move.promote) {
       const el = pieceEls.get(tr + ',' + tc);
       if (el) { el.classList.add('king', 'promote-anim'); }
       Sound.promote(); vibrate([40, 60, 40]);
     }
 
-    // Son hamle vurgusu
     clearLastMove();
     sqEl(move.from[0], move.from[1]).classList.add('last-from');
     sqEl(tr, tc).classList.add('last-to');
 
-    const mover = G.turn;
     G.turn = G.turn === 'white' ? 'black' : 'white';
     G.prefix = [];
     G.candidates = [];
@@ -374,10 +470,13 @@
   function maybeAIMove() {
     if (G.over || G.mode !== 'single' || G.turn === G.playerColor) return;
     $('thinking').classList.add('show');
+    const myGame = G.gameId;
     const delay = G.difficulty === 'easy' ? 550 : 400;
     setTimeout(() => {
+      if (myGame !== G.gameId || G.over) return; // oyun değişti/bitti
       const move = AI.bestMove(G.board, G.turn, G.difficulty);
       $('thinking').classList.remove('show');
+      if (myGame !== G.gameId || G.over) return;
       if (!move) {
         const status = Rules.gameStatus(G.board, G.turn, G.quiet);
         if (status !== 'playing') endGame(status);
@@ -387,45 +486,86 @@
     }, delay);
   }
 
+  function fmtDuration(ms) {
+    const s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+
   function endGame(status) {
     G.over = true;
     updatePanels();
-    const modal = $('modal-end');
     const single = G.mode === 'single';
     let emoji, title, sub;
+    let delta = 0, rankBefore = rankIndex(profile.rating);
 
-    if (status === 'draw') {
-      emoji = '🤝'; title = 'Berabere!'; sub = 'İyi mücadeleydi.';
-      if (single) { stats.draw++; }
-      Sound.move();
-    } else if (single) {
-      const won = status === G.playerColor;
-      if (won) {
-        emoji = '🏆'; title = 'Kazandın!';
-        sub = diffName(G.difficulty) + ' seviyesinde bilgisayarı yendin. Tebrikler!';
-        stats.win++; Sound.win(); vibrate([50, 80, 50, 80, 120]);
+    if (single) {
+      const diffStats = profile.byDiff[G.difficulty];
+      const deltas = RATING_DELTA[G.difficulty];
+      if (status === 'draw') {
+        emoji = '🤝'; title = t('drawTitle'); sub = t('drawSub');
+        diffStats.d++; delta = deltas.draw;
+        profile.streak = 0;
+        Sound.move();
+      } else if (status === G.playerColor) {
+        emoji = '🏆'; title = t('winTitle');
+        sub = t('winSub', { diff: t(G.difficulty) });
+        diffStats.w++; delta = deltas.win;
+        profile.streak++;
+        if (profile.streak > profile.best) profile.best = profile.streak;
+        Sound.win(); vibrate([50, 80, 50, 80, 120]);
       } else {
-        emoji = '😔'; title = 'Kaybettin';
-        sub = 'Bir dahaki sefere! Yeme zorunluluklarına dikkat et.';
-        stats.lose++; Sound.lose(); vibrate(150);
+        emoji = '😔'; title = t('loseTitle'); sub = t('loseSub');
+        diffStats.l++; delta = deltas.lose;
+        profile.streak = 0;
+        Sound.lose(); vibrate(150);
       }
+      profile.rating = Math.max(RATING_FLOOR, profile.rating + delta);
+      store.set('profile', profile);
+      updateStatsBar();
     } else {
-      emoji = '🏆';
-      title = (status === 'white' ? 'Beyaz' : 'Siyah') + ' Kazandı!';
-      sub = 'Tebrikler!';
-      Sound.win(); vibrate([50, 80, 120]);
+      if (status === 'draw') {
+        emoji = '🤝'; title = t('drawTitle'); sub = t('drawSub');
+        Sound.move();
+      } else {
+        emoji = '🏆';
+        title = t('colorWins', { color: t(status) });
+        sub = t('congrats');
+        Sound.win(); vibrate([50, 80, 120]);
+      }
     }
-    if (single) { store.set('stats', stats); updateStatsBar(); }
 
     $('end-emoji').textContent = emoji;
     $('end-title').textContent = title;
     $('end-sub').textContent = sub;
-    setTimeout(() => modal.classList.add('show'), 650);
+    $('end-meta').textContent = '⏱ ' + fmtDuration(Date.now() - G.startTime) + ' · ' + G.moveCount + ' ' + t('moves');
+
+    const ratingEl = $('end-rating');
+    const rankupEl = $('end-rankup');
+    if (single && delta !== 0) {
+      ratingEl.textContent = (delta > 0 ? '+' : '') + delta + ' ⭐';
+      ratingEl.className = 'rating-delta show ' + (delta > 0 ? 'pos' : 'neg');
+    } else {
+      ratingEl.className = 'rating-delta';
+      ratingEl.textContent = '';
+    }
+    const rankAfter = rankIndex(profile.rating);
+    if (single && rankAfter > rankBefore) {
+      rankupEl.textContent = t('newRank', { rank: rankName(rankAfter), icon: RANKS[rankAfter].icon });
+      rankupEl.className = 'rank-up show';
+    } else {
+      rankupEl.className = 'rank-up';
+      rankupEl.textContent = '';
+    }
+
+    const myGame = G.gameId;
+    setTimeout(() => {
+      if (myGame !== G.gameId) return;
+      $('modal-end').classList.add('show');
+    }, 650);
   }
 
   function undo() {
     if (G.history.length === 0 || G.animating || G.over) return;
-    // Tek kişilikte insan sırasına dönene kadar geri sar
     let entry = G.history.pop();
     if (G.mode === 'single') {
       while (entry.turn !== G.playerColor && G.history.length > 0) {
@@ -436,6 +576,7 @@
     G.board = entry.board;
     G.turn = entry.turn;
     G.quiet = entry.quiet;
+    G.moveCount = entry.moveCount;
     G.selected = null; G.candidates = []; G.prefix = []; G.lockedPiece = null;
     renderPieces();
     clearLastMove();
@@ -458,6 +599,33 @@
   });
   $('btn-confirm-no').addEventListener('click', () => $('modal-confirm').classList.remove('show'));
 
+  // ---------- Dil ----------
+  function applyLangUI() {
+    // Menü pill'i her zaman "diğer" dili gösterir
+    $('btn-lang').textContent = I18N.getLang() === 'tr' ? 'EN' : 'TR';
+    document.querySelectorAll('.lang-opt').forEach(b =>
+      b.classList.toggle('selected', b.dataset.lang === I18N.getLang()));
+    // Açık ekranlardaki dinamik metinleri yenile
+    updateStatsBar();
+    if ($('screen-rank').classList.contains('active')) renderRankScreen();
+    if ($('screen-game').classList.contains('active')) updatePanels();
+  }
+
+  function setLang(l) {
+    settings.lang = l;
+    store.set('s_lang', l);
+    I18N.setLang(l);   // data-i18n metinlerini anında değiştirir
+    applyLangUI();
+  }
+
+  $('btn-lang').addEventListener('click', () => {
+    Sound.select();
+    setLang(I18N.getLang() === 'tr' ? 'en' : 'tr');
+  });
+  document.querySelectorAll('.lang-opt').forEach(b =>
+    b.addEventListener('click', () => { Sound.select(); setLang(b.dataset.lang); })
+  );
+
   // ---------- Menü olayları ----------
   $('btn-single').addEventListener('click', () => { Sound.unlock(); showScreen('screen-difficulty'); });
   $('btn-two').addEventListener('click', () => {
@@ -465,9 +633,8 @@
     G.mode = 'two';
     newGame();
   });
-  $('btn-online').addEventListener('click', () => {
-    Sound.error();
-  });
+  $('btn-rank').addEventListener('click', () => { Sound.select(); showScreen('screen-rank'); });
+  $('btn-online').addEventListener('click', () => { Sound.error(); });
   $('btn-settings').addEventListener('click', () => showScreen('screen-settings'));
 
   document.querySelectorAll('.btn-back').forEach(b =>
@@ -492,12 +659,12 @@
 
   // ---------- Oyun kontrolleri ----------
   $('btn-menu-back').addEventListener('click', () => {
-    if (G.over) { showScreen('screen-menu'); return; }
-    askConfirm('Oyundan çıkılsın mı? İlerleme kaybolur.', () => showScreen('screen-menu'));
+    if (G.over) { G.gameId++; showScreen('screen-menu'); return; }
+    askConfirm(t('exitGame'), () => { G.gameId++; showScreen('screen-menu'); });
   });
   $('btn-restart').addEventListener('click', () => {
     if (G.over) { newGame(); return; }
-    askConfirm('Oyun baştan başlasın mı?', newGame);
+    askConfirm(t('restartGame'), newGame);
   });
   $('btn-undo').addEventListener('click', undo);
 
@@ -536,19 +703,18 @@
   });
 
   $('btn-reset-stats').addEventListener('click', () => {
-    askConfirm('Tüm istatistikler silinsin mi?', () => {
-      stats = { win: 0, lose: 0, draw: 0 };
-      store.set('stats', stats);
+    askConfirm(t('resetStatsQ'), () => {
+      profile = DEFAULT_PROFILE();
+      store.set('profile', profile);
       updateStatsBar();
     });
   });
 
-  // Android geri tuşu (Capacitor)
-  document.addEventListener('backbutton', () => {
-    const game = $('screen-game').classList.contains('active');
-    if (game) $('btn-menu-back').click();
-  });
-
   // ---------- Başlat ----------
+  I18N.setLang(settings.lang);  // varsayılan TR; kayıtlı tercih varsa o
+  applyLangUI();
   updateStatsBar();
+
+  // Otomatik test kancası (kullanıcıya görünmez)
+  window.__G = G;
 })();

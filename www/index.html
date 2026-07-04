@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a1208">
-<title>Dama — Türk Daması</title>
+<title>Dama Pro — Türk Daması</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -14,31 +14,36 @@
   <!-- ANA MENÜ -->
   <div class="screen active" id="screen-menu">
     <div class="menu-bg-pieces" aria-hidden="true"></div>
+    <button class="lang-pill" id="btn-lang">EN</button>
     <div class="menu-content">
       <div class="logo">
         <div class="logo-piece lp-white"><span class="crown">♛</span></div>
         <div class="logo-piece lp-black"></div>
       </div>
       <h1 class="title">DAMA</h1>
-      <p class="subtitle">Türk Daması</p>
+      <p class="subtitle" data-i18n="subtitle">Türk Daması</p>
 
       <div class="menu-buttons">
         <button class="btn btn-primary" id="btn-single">
           <span class="btn-icon">🤖</span>
-          <span class="btn-text">Tek Kişilik<small>Bilgisayara karşı</small></span>
+          <span class="btn-text" data-i18n="menuSingle">Tek Kişilik<small>Bilgisayara karşı</small></span>
         </button>
         <button class="btn btn-secondary" id="btn-two">
           <span class="btn-icon">👥</span>
-          <span class="btn-text">İki Kişilik<small>Aynı telefonda</small></span>
+          <span class="btn-text" data-i18n="menuTwo">İki Kişilik<small>Aynı telefonda</small></span>
+        </button>
+        <button class="btn btn-secondary" id="btn-rank">
+          <span class="btn-icon">🏆</span>
+          <span class="btn-text" data-i18n="menuRank">Sıralama<small>Puanın ve rütben</small></span>
         </button>
         <button class="btn btn-disabled" id="btn-online">
           <span class="btn-icon">🌐</span>
-          <span class="btn-text">Canlı Eşleşme<small>Çok yakında</small></span>
-          <span class="badge-soon">YAKINDA</span>
+          <span class="btn-text" data-i18n="menuOnline">Canlı Eşleşme<small>Çok yakında</small></span>
+          <span class="badge-soon" data-i18n="soon">YAKINDA</span>
         </button>
         <button class="btn btn-ghost" id="btn-settings">
           <span class="btn-icon">⚙️</span>
-          <span class="btn-text">Ayarlar</span>
+          <span class="btn-text" data-i18n="menuSettings">Ayarlar</span>
         </button>
       </div>
 
@@ -49,63 +54,98 @@
   <!-- ZORLUK SEÇİMİ -->
   <div class="screen" id="screen-difficulty">
     <div class="menu-content">
-      <h2 class="screen-title">Zorluk Seç</h2>
+      <h2 class="screen-title" data-i18n="chooseDiff">Zorluk Seç</h2>
       <div class="menu-buttons">
         <button class="btn btn-diff diff-easy" data-diff="easy">
           <span class="btn-icon">🙂</span>
-          <span class="btn-text">Kolay<small>Yeni başlayanlar için</small></span>
+          <span class="btn-text" data-i18n="diffEasy">Kolay<small>Yeni başlayanlar için</small></span>
         </button>
         <button class="btn btn-diff diff-normal" data-diff="normal">
           <span class="btn-icon">😐</span>
-          <span class="btn-text">Normal<small>Dengeli rakip</small></span>
+          <span class="btn-text" data-i18n="diffNormal">Normal<small>Dengeli rakip</small></span>
         </button>
         <button class="btn btn-diff diff-hard" data-diff="hard">
           <span class="btn-icon">😈</span>
-          <span class="btn-text">Zor<small>Ustalar için</small></span>
+          <span class="btn-text" data-i18n="diffHard">Zor<small>Ustalar için</small></span>
         </button>
       </div>
       <div class="color-pick">
-        <p>Taşın:</p>
+        <p data-i18n="yourPiece">Taşın:</p>
         <div class="color-options">
-          <button class="color-opt selected" data-color="white"><span class="mini-piece mini-white"></span>Beyaz</button>
-          <button class="color-opt" data-color="black"><span class="mini-piece mini-black"></span>Siyah</button>
+          <button class="color-opt selected" data-color="white"><span class="mini-piece mini-white"></span><span data-i18n="white">Beyaz</span></button>
+          <button class="color-opt" data-color="black"><span class="mini-piece mini-black"></span><span data-i18n="black">Siyah</span></button>
         </div>
       </div>
-      <button class="btn btn-ghost btn-back" data-back="screen-menu">← Geri</button>
+      <button class="btn btn-ghost btn-back" data-back="screen-menu" data-i18n="back">← Geri</button>
+    </div>
+  </div>
+
+  <!-- SIRALAMA -->
+  <div class="screen" id="screen-rank">
+    <div class="menu-content">
+      <h2 class="screen-title" data-i18n="rankTitle">Sıralama</h2>
+
+      <div class="rank-card">
+        <div class="rank-badge" id="rank-icon">🐣</div>
+        <div class="rank-name" id="rank-name">Çaylak</div>
+        <div class="rank-rating"><span id="rank-rating">1000</span> <small data-i18n="points">PUAN</small></div>
+        <div class="rank-progress">
+          <div class="rank-progress-fill" id="rank-progress-fill"></div>
+        </div>
+        <div class="rank-next" id="rank-next"></div>
+      </div>
+
+      <div class="stat-grid" id="stat-grid"></div>
+
+      <div class="diff-stats">
+        <h3 data-i18n="byDiff">Zorluğa Göre (G / M / B)</h3>
+        <div id="diff-stats-rows"></div>
+      </div>
+
+      <p class="rank-hint" data-i18n="rankHint"></p>
+
+      <button class="btn btn-ghost btn-back" data-back="screen-menu" data-i18n="back">← Geri</button>
     </div>
   </div>
 
   <!-- AYARLAR -->
   <div class="screen" id="screen-settings">
     <div class="menu-content">
-      <h2 class="screen-title">Ayarlar</h2>
+      <h2 class="screen-title" data-i18n="settingsTitle">Ayarlar</h2>
       <div class="settings-list">
         <div class="setting-row">
-          <span>🔊 Ses Efektleri</span>
+          <span data-i18n="sound">🔊 Ses Efektleri</span>
           <button class="toggle" id="tog-sound"></button>
         </div>
         <div class="setting-row">
-          <span>📳 Titreşim</span>
+          <span data-i18n="vibrate">📳 Titreşim</span>
           <button class="toggle" id="tog-vibrate"></button>
         </div>
         <div class="setting-row">
-          <span>💡 Hamle İpuçları</span>
+          <span data-i18n="hintsSet">💡 Hamle İpuçları</span>
           <button class="toggle" id="tog-hints"></button>
         </div>
         <div class="setting-row col">
-          <span>🎨 Tahta Teması</span>
+          <span data-i18n="langSet">🌍 Dil / Language</span>
           <div class="theme-options">
-            <button class="theme-opt" data-theme="wood">Ahşap</button>
-            <button class="theme-opt" data-theme="dark">Gece</button>
-            <button class="theme-opt" data-theme="classic">Klasik</button>
+            <button class="lang-opt" data-lang="tr">🇹🇷 Türkçe</button>
+            <button class="lang-opt" data-lang="en">🇬🇧 English</button>
+          </div>
+        </div>
+        <div class="setting-row col">
+          <span data-i18n="themeSet">🎨 Tahta Teması</span>
+          <div class="theme-options">
+            <button class="theme-opt" data-theme="wood" data-i18n="themeWood">Ahşap</button>
+            <button class="theme-opt" data-theme="dark" data-i18n="themeDark">Gece</button>
+            <button class="theme-opt" data-theme="classic" data-i18n="themeClassic">Klasik</button>
           </div>
         </div>
         <div class="setting-row">
-          <span>🗑️ İstatistikleri Sıfırla</span>
-          <button class="btn-small danger" id="btn-reset-stats">Sıfırla</button>
+          <span data-i18n="resetStats">🗑️ İlerlemeyi Sıfırla</span>
+          <button class="btn-small danger" id="btn-reset-stats" data-i18n="reset">Sıfırla</button>
         </div>
       </div>
-      <button class="btn btn-ghost btn-back" data-back="screen-menu">← Geri</button>
+      <button class="btn btn-ghost btn-back" data-back="screen-menu" data-i18n="back">← Geri</button>
     </div>
   </div>
 
@@ -152,9 +192,12 @@
       <div class="modal-emoji" id="end-emoji">🏆</div>
       <h2 id="end-title">Kazandın!</h2>
       <p id="end-sub"></p>
+      <div class="end-meta" id="end-meta"></div>
+      <div class="rating-delta" id="end-rating"></div>
+      <div class="rank-up" id="end-rankup"></div>
       <div class="modal-buttons">
-        <button class="btn btn-primary" id="btn-rematch">Tekrar Oyna</button>
-        <button class="btn btn-ghost" id="btn-end-menu">Ana Menü</button>
+        <button class="btn btn-primary" id="btn-rematch" data-i18n="rematch">Tekrar Oyna</button>
+        <button class="btn btn-ghost" id="btn-end-menu" data-i18n="mainMenu">Ana Menü</button>
       </div>
     </div>
   </div>
@@ -163,16 +206,17 @@
   <div class="modal-overlay" id="modal-confirm">
     <div class="modal">
       <div class="modal-emoji">⚠️</div>
-      <h2>Emin misin?</h2>
+      <h2 data-i18n="sure">Emin misin?</h2>
       <p id="confirm-text">Oyundan çıkılsın mı?</p>
       <div class="modal-buttons">
-        <button class="btn btn-primary" id="btn-confirm-yes">Evet</button>
-        <button class="btn btn-ghost" id="btn-confirm-no">Vazgeç</button>
+        <button class="btn btn-primary" id="btn-confirm-yes" data-i18n="yes">Evet</button>
+        <button class="btn btn-ghost" id="btn-confirm-no" data-i18n="cancel">Vazgeç</button>
       </div>
     </div>
   </div>
 
 </div>
+<script src="js/i18n.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/sound.js"></script>
